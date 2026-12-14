@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Share2, Check, Maximize2 } from "lucide-react";
-import { getNextProject, getProject, PROJECTS } from "@/data/projects";
+import { type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { LightboxModal } from "./LightboxModal";
 import { copyText } from "@/utils/clipboard";
 
@@ -32,7 +33,9 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
-  const project = getProject(id);
+  const { projects: contentProjects } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
+  const project = PROJECTS.find((entry) => entry.id === id || entry.slug === id);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -56,7 +59,7 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
       const target = event.target as HTMLElement | null;
       if (target && (target.matches("input, textarea, select") || target.isContentEditable)) return;
 
-      const position = PROJECTS.findIndex((entry) => entry.id === id);
+      const position = PROJECTS.findIndex((entry) => entry.id === id || entry.slug === id);
       if (position === -1) return;
       const offset = event.key === "ArrowRight" ? 1 : -1;
       const destination = PROJECTS[(position + offset + PROJECTS.length) % PROJECTS.length];
@@ -67,7 +70,7 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [id, isActive, lightboxOpen, onOpenProject]);
+  }, [id, isActive, lightboxOpen, onOpenProject, PROJECTS]);
 
   if (!project) {
     return (
@@ -79,8 +82,8 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
     );
   }
 
-  const next = getNextProject(id);
-  const currentPosition = PROJECTS.findIndex((entry) => entry.id === id);
+  const currentPosition = PROJECTS.findIndex((entry) => entry.id === project.id);
+  const next = PROJECTS[(currentPosition + 1) % PROJECTS.length];
   const previous = PROJECTS[(currentPosition - 1 + PROJECTS.length) % PROJECTS.length];
   const [g0, g1, g2] = project.gallery;
   const allImages = [
@@ -187,7 +190,8 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
           >
             <img
               src={project.cover}
-              alt={`${project.title} — hero visual`}
+              alt={project.coverAlt || `${project.title} — hero visual`}
+              style={{ objectPosition: `${(project.coverFocalX ?? 0.5) * 100}% ${(project.coverFocalY ?? 0.5) * 100}%` }}
               className="aspect-[16/9] w-full object-cover"
             />
             <div className="absolute top-3 right-3 p-2 rounded-lg bg-black/60 text-white/80 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -220,8 +224,9 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
               <div className="overflow-hidden rounded-[14px] ring-1 ring-black/10">
                 <img
                   src={g0.src}
-                  alt={g0.caption ?? ""}
+                  alt={g0.alt ?? g0.caption ?? ""}
                   loading="lazy"
+                  style={{ objectPosition: `${(g0.focalX ?? 0.5) * 100}% ${(g0.focalY ?? 0.5) * 100}%` }}
                   className="aspect-[16/10] w-full object-cover group-hover:scale-[1.01] transition-transform duration-500"
                 />
               </div>
@@ -254,8 +259,9 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
                     <div className="overflow-hidden rounded-[12px] ring-1 ring-black/10">
                       <img
                         src={g.src}
-                        alt={g.caption ?? ""}
+                        alt={g.alt ?? g.caption ?? ""}
                         loading="lazy"
+                        style={{ objectPosition: `${(g.focalX ?? 0.5) * 100}% ${(g.focalY ?? 0.5) * 100}%` }}
                         className="aspect-[4/3] w-full object-cover group-hover:scale-[1.02] transition-transform duration-500"
                       />
                     </div>
@@ -293,7 +299,7 @@ export function ProjectWindow({ id, onOpenProject, isActive = true }: Props) {
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 {project.mobileScreens.map((screen) => (
                   <figure key={screen.src} className="overflow-hidden rounded-[12px] ring-1 ring-black/10">
-                    <img src={screen.src} alt={screen.caption ?? ""} loading="lazy" className="aspect-[9/16] w-full object-cover" />
+                    <img src={screen.src} alt={screen.alt ?? screen.caption ?? ""} loading="lazy" style={{ objectPosition: `${(screen.focalX ?? 0.5) * 100}% ${(screen.focalY ?? 0.5) * 100}%` }} className="aspect-[9/16] w-full object-cover" />
                   </figure>
                 ))}
               </div>

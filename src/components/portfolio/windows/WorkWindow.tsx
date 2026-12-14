@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Filter as FilterIcon, Search } from "lucide-react";
-import { PROJECTS, type Project, type ProjectKind } from "@/data/projects";
+import { type Project, type ProjectKind } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   onOpenProject: (id: string) => void;
@@ -15,6 +16,8 @@ const FILTERS: { id: Filter; label: string }[] = [
 const STACKS = ["All", "Next.js", "TypeScript", "React", "WebGL", "Supabase", "Redis"];
 
 export function WorkWindow({ onOpenProject }: Props) {
+  const { projects: contentProjects } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedTech, setSelectedTech] = useState("All");
   const [query, setQuery] = useState("");
@@ -25,7 +28,7 @@ export function WorkWindow({ onOpenProject }: Props) {
     const tech = selectedTech === "All" || project.stack.some((item) => item.toLowerCase().includes(selectedTech.toLowerCase()));
     const search = !query.trim() || `${project.title} ${project.category} ${project.summary} ${project.stack.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase());
     return kind && tech && search;
-  }), [filter, query, selectedTech]);
+  }), [PROJECTS, filter, query, selectedTech]);
 
   return (
     <div className="os-scroll h-full overflow-y-auto overscroll-contain bg-[#fbfbfa] text-ink">

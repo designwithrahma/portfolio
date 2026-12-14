@@ -1,47 +1,63 @@
 import { useState } from "react";
 import { Download, FileText, Briefcase, GraduationCap, Code2, Sparkles, Printer } from "lucide-react";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
+
+function safeResumeUrl(value?: string) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function ResumeWindow() {
   const [activeTab, setActiveTab] = useState<"experience" | "skills" | "education">("experience");
-  const { resume, identity } = PORTFOLIO_CONFIG;
+  const { document, includeUnpublished } = usePortfolioContent();
+  const { about, contact } = document;
+  const resumeUrl = safeResumeUrl(contact.resume);
+  const experiences = includeUnpublished
+    ? about.experience
+    : about.experience.filter((entry) => entry.visibility === "published");
+  const education = includeUnpublished
+    ? about.education
+    : about.education.filter((entry) => entry.visibility === "published");
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const handlePrint = () => window.print();
 
   return (
-    <div className="h-full overflow-y-auto os-scroll bg-white text-ink p-5 sm:p-8">
-      <div className="max-w-3xl mx-auto space-y-8">
-        {/* Document Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-ink/10 pb-6">
+    <div className="os-scroll h-full overflow-y-auto bg-white p-5 text-ink sm:p-8">
+      <div className="mx-auto max-w-3xl space-y-8">
+        <header className="flex flex-col justify-between gap-4 border-b border-ink/10 pb-6 sm:flex-row sm:items-center">
           <div>
-            <div className="flex items-center gap-2 font-mono text-[10px] text-ink/40 uppercase tracking-widest">
+            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-ink/40">
               <FileText size={13} className="text-emerald-700" />
               <span>Curriculum Vitae</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-ink mt-1">
-              {identity.name}
+            <h1 className="mt-1 text-2xl font-medium tracking-tight text-ink sm:text-3xl">
+              {about.displayName}
             </h1>
-            <p className="text-sm font-mono text-ink/60 mt-0.5">
-              {identity.role} · {identity.location}
+            <p className="mt-0.5 text-sm font-mono text-ink/60">
+              {[about.discipline, about.location].filter(Boolean).join(" · ")}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={handlePrint}
               aria-label="Print resume"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ink/15 text-xs font-medium text-ink hover:bg-ink/5 transition-colors cursor-pointer"
+              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-ink/5"
             >
               <Printer size={13} />
               <span className="hidden sm:inline">Print</span>
             </button>
-            {PORTFOLIO_CONFIG.links.resume && (
+            {resumeUrl && (
               <a
-                href={PORTFOLIO_CONFIG.links.resume}
+                href={resumeUrl}
                 download
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-ink text-white text-xs font-medium hover:bg-black transition-colors"
+                className="flex min-h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-black"
               >
                 <Download size={13} />
                 <span>Download PDF</span>
@@ -50,133 +66,115 @@ export function ResumeWindow() {
           </div>
         </header>
 
-        {/* Executive Summary */}
-        <div className="p-4 rounded-xl bg-ink/[0.03] border border-ink/8">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-ink/40 mb-1.5">Executive Summary</h2>
-          <p className="text-sm leading-relaxed text-ink/80">{resume.summary}</p>
-        </div>
+        {about.biography && (
+          <div className="rounded-xl border border-ink/8 bg-ink/[0.03] p-4">
+            <h2 className="mb-1.5 text-xs font-mono uppercase tracking-wider text-ink/40">Profile</h2>
+            <p className="text-sm leading-relaxed text-ink/80">{about.biography}</p>
+          </div>
+        )}
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap border-b border-ink/10 gap-x-4 gap-y-2 text-sm font-medium">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-ink/10 text-sm font-medium">
           <button
+            type="button"
             onClick={() => setActiveTab("experience")}
             aria-pressed={activeTab === "experience"}
-            className={[
-              "pb-2.5 flex items-center gap-2 border-b-2 transition-colors cursor-pointer",
-              activeTab === "experience"
-                ? "border-ink text-ink font-semibold"
-                : "border-transparent text-ink/50 hover:text-ink",
-            ].join(" ")}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 pb-2.5 transition-colors ${activeTab === "experience" ? "border-ink font-semibold text-ink" : "border-transparent text-ink/50 hover:text-ink"}`}
           >
             <Briefcase size={14} />
-            <span>Experience ({resume.experiences.length})</span>
+            <span>Experience ({experiences.length})</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("skills")}
             aria-pressed={activeTab === "skills"}
-            className={[
-              "pb-2.5 flex items-center gap-2 border-b-2 transition-colors cursor-pointer",
-              activeTab === "skills"
-                ? "border-ink text-ink font-semibold"
-                : "border-transparent text-ink/50 hover:text-ink",
-            ].join(" ")}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 pb-2.5 transition-colors ${activeTab === "skills" ? "border-ink font-semibold text-ink" : "border-transparent text-ink/50 hover:text-ink"}`}
           >
             <Code2 size={14} />
             <span>Skills &amp; Tech</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("education")}
             aria-pressed={activeTab === "education"}
-            className={[
-              "pb-2.5 flex items-center gap-2 border-b-2 transition-colors cursor-pointer",
-              activeTab === "education"
-                ? "border-ink text-ink font-semibold"
-                : "border-transparent text-ink/50 hover:text-ink",
-            ].join(" ")}
+            className={`flex cursor-pointer items-center gap-2 border-b-2 pb-2.5 transition-colors ${activeTab === "education" ? "border-ink font-semibold text-ink" : "border-transparent text-ink/50 hover:text-ink"}`}
           >
             <GraduationCap size={14} />
-            <span>Education</span>
+            <span>Education ({education.length})</span>
           </button>
         </div>
 
-        {/* Tab Content */}
         {activeTab === "experience" && (
           <div className="space-y-6">
-            {resume.experiences.map((exp, idx) => (
-              <div key={idx} className="relative pl-6 border-l-2 border-ink/10 space-y-2">
-                <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-ink" />
-                <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
-                  <h3 className="text-base font-semibold text-ink">{exp.role}</h3>
-                  <span className="text-xs font-mono text-ink/50">{exp.period}</span>
-                </div>
-                <div className="text-xs font-medium text-emerald-800">{exp.company} · {exp.location}</div>
-                <ul className="list-disc list-outside ml-4 space-y-1 text-xs text-ink/70 leading-relaxed pt-1">
-                  {exp.highlights.map((h, i) => (
-                    <li key={i}>{h}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {experiences.length ? experiences.map((entry) => {
+              const details = entry.description.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+              return (
+                <article key={entry.id} className="relative space-y-2 border-l-2 border-ink/10 pl-6">
+                  <div className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-ink" />
+                  <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+                    <h3 className="text-base font-semibold text-ink">{entry.title}</h3>
+                    <span className="text-xs font-mono text-ink/50">{entry.period}</span>
+                  </div>
+                  <div className="text-xs font-medium text-emerald-800">
+                    {[entry.organization, entry.location].filter(Boolean).join(" · ")}
+                  </div>
+                  {details.length > 1 ? (
+                    <ul className="ml-4 list-outside list-disc space-y-1 pt-1 text-xs leading-relaxed text-ink/70">
+                      {details.map((detail, index) => <li key={`${entry.id}-detail-${index}`}>{detail}</li>)}
+                    </ul>
+                  ) : details[0] ? (
+                    <p className="pt-1 text-xs leading-relaxed text-ink/70">{details[0]}</p>
+                  ) : null}
+                </article>
+              );
+            }) : (
+              <p className="rounded-xl border border-dashed border-ink/15 p-5 text-sm text-ink/55">
+                No experience entries are currently published.
+              </p>
+            )}
           </div>
         )}
 
         {activeTab === "skills" && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-3 p-4 rounded-xl border border-ink/10 bg-ink/[0.02]">
-              <div className="flex items-center gap-1.5 text-xs font-mono font-semibold uppercase text-ink">
-                <Sparkles size={13} className="text-amber-600" />
-                <span>Design Craft</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {resume.skills.design.map((s) => (
-                  <span key={s} className="px-2.5 py-1 rounded-md bg-white border border-ink/10 text-xs text-ink/80">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-3 p-4 rounded-xl border border-ink/10 bg-ink/[0.02]">
-              <div className="flex items-center gap-1.5 text-xs font-mono font-semibold uppercase text-ink">
-                <Code2 size={13} className="text-blue-600" />
-                <span>Development</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {resume.skills.development.map((s) => (
-                  <span key={s} className="px-2.5 py-1 rounded-md bg-white border border-ink/10 text-xs text-ink/80">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-3 p-4 rounded-xl border border-ink/10 bg-ink/[0.02]">
-              <div className="flex items-center gap-1.5 text-xs font-mono font-semibold uppercase text-ink">
-                <FileText size={13} className="text-purple-600" />
-                <span>Tools &amp; Stack</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {resume.skills.tools.map((s) => (
-                  <span key={s} className="px-2.5 py-1 rounded-md bg-white border border-ink/10 text-xs text-ink/80">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {([
+              { title: "Design Craft", items: about.skills.design, icon: <Sparkles size={13} className="text-amber-600" /> },
+              { title: "Development", items: about.skills.development, icon: <Code2 size={13} className="text-blue-600" /> },
+              { title: "Tools & Stack", items: about.skills.tools, icon: <FileText size={13} className="text-purple-600" /> },
+            ] as const).map((group) => (
+              <section key={group.title} className="space-y-3 rounded-xl border border-ink/10 bg-ink/[0.02] p-4">
+                <h2 className="flex items-center gap-1.5 text-xs font-mono font-semibold uppercase text-ink">
+                  {group.icon}
+                  <span>{group.title}</span>
+                </h2>
+                {group.items.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {group.items.map((skill) => (
+                      <li key={skill} className="rounded-md border border-ink/10 bg-white px-2.5 py-1 text-xs text-ink/80">
+                        {skill}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-xs text-ink/45">No items published.</p>}
+              </section>
+            ))}
           </div>
         )}
 
         {activeTab === "education" && (
           <div className="space-y-4">
-            {resume.education.map((edu, idx) => (
-              <div key={idx} className="p-4 rounded-xl border border-ink/10 bg-white space-y-1">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-ink">{edu.degree}</h3>
-                  <span className="text-xs font-mono text-ink/50">{edu.year}</span>
+            {education.length ? education.map((entry) => (
+              <article key={entry.id} className="space-y-1 rounded-xl border border-ink/10 bg-white p-4">
+                <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
+                  <h3 className="text-sm font-semibold text-ink">{entry.title}</h3>
+                  <span className="text-xs font-mono text-ink/50">{entry.period}</span>
                 </div>
-                <p className="text-xs text-ink/60">{edu.institution}</p>
-              </div>
-            ))}
+                <p className="text-xs text-ink/60">{entry.organization}</p>
+              </article>
+            )) : (
+              <p className="rounded-xl border border-dashed border-ink/15 p-5 text-sm text-ink/55">
+                No education entries are currently published.
+              </p>
+            )}
           </div>
         )}
       </div>

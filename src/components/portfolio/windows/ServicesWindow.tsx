@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Clapperboard,
@@ -9,7 +9,8 @@ import {
   Play,
   Sparkles,
 } from "lucide-react";
-import { SERVICE_CATEGORIES, type ServiceItem } from "@/config/services";
+import { type ServiceItem } from "@/config/services";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { PLATFORM_LABEL, REELS, REEL_CATEGORIES, type ReelItem } from "@/config/reels";
 import { ReelPlayerModal } from "./ReelPlayerModal";
 
@@ -25,7 +26,8 @@ const CATEGORY_ICONS = {
   megaphone: Megaphone,
 } as const;
 
-type TabId = (typeof SERVICE_CATEGORIES)[number]["id"] | "showcase";
+type TabId = string | "showcase";
+type RuntimeServiceCategory = { id: string; title: string; tagline: string; icon: string; services: ServiceItem[] };
 
 /** One service card: title, description, deliverables and a single action. */
 function ServiceCard({
@@ -184,8 +186,16 @@ function ReelShowcase({ onPlay }: { onPlay: (reel: ReelItem) => void }) {
 
 /** Services app — category sidebar plus data-driven service cards. */
 export function ServicesWindow({ onOpenContact, onOpenEstimator }: Props) {
-  const [tab, setTab] = useState<TabId>(SERVICE_CATEGORIES[0].id);
+  const { services: contentServices } = usePortfolioContent();
+  const SERVICE_CATEGORIES = contentServices as RuntimeServiceCategory[];
+  const [tab, setTab] = useState<TabId>(SERVICE_CATEGORIES[0]?.id ?? "showcase");
   const [activeReel, setActiveReel] = useState<ReelItem | null>(null);
+
+  useEffect(() => {
+    if (tab !== "showcase" && !SERVICE_CATEGORIES.some((entry) => entry.id === tab)) {
+      setTab(SERVICE_CATEGORIES[0]?.id ?? "showcase");
+    }
+  }, [SERVICE_CATEGORIES, tab]);
 
   const category = SERVICE_CATEGORIES.find((entry) => entry.id === tab);
   const services = useMemo(() => {
@@ -217,7 +227,7 @@ export function ServicesWindow({ onOpenContact, onOpenEstimator }: Props) {
 
         <div className="flex gap-1.5 md:flex-col md:gap-1">
           {SERVICE_CATEGORIES.map((entry) => {
-            const Icon = CATEGORY_ICONS[entry.icon];
+            const Icon = CATEGORY_ICONS[entry.icon as keyof typeof CATEGORY_ICONS] ?? Sparkles;
             const active = tab === entry.id;
             return (
               <button

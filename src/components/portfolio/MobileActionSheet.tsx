@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, Eye, Link2, SquareArrowOutUpRight } from "lucide-react";
-import { getProject } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   projectId: string | null;
@@ -19,8 +19,9 @@ const ROW =
  * Presented as a bottom sheet so every action stays thumb-reachable.
  */
 export function MobileActionSheet({ projectId, onClose, onOpen, onQuickLook, onCopyLink }: Props) {
+  const { projects } = usePortfolioContent();
   const reduced = useReducedMotion();
-  const project = projectId ? getProject(projectId) : null;
+  const project = projectId ? projects.find((entry) => entry.id === projectId || entry.slug === projectId) : null;
 
   useEffect(() => {
     if (!projectId) return;

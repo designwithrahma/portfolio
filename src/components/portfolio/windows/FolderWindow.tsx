@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowUpRight, LayoutGrid, List } from "lucide-react";
 import { getFolder } from "@/config/folders";
-import { getProject } from "@/data/projects";
+import { type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   folderId: string;
@@ -10,6 +11,8 @@ interface Props {
 
 /** Simple data-driven folder view. Icons or list, nothing filesystem-like. */
 export function FolderWindow({ folderId, onOpenProject }: Props) {
+  const { projects: contentProjects } = usePortfolioContent();
+  const runtimeProjects = contentProjects as Project[];
   const [view, setView] = useState<"icons" | "list">("icons");
   const folder = getFolder(folderId);
 
@@ -22,7 +25,7 @@ export function FolderWindow({ folderId, onOpenProject }: Props) {
   }
 
   const projects = folder.projectIds
-    .map((id) => getProject(id))
+    .map((id) => runtimeProjects.find((project) => project.id === id || project.slug === id))
     .filter((project): project is NonNullable<typeof project> => Boolean(project));
 
   return (

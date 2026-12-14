@@ -18,14 +18,17 @@ import {
   Terminal,
   User,
   FlaskConical,
+  Layers3,
 } from "lucide-react";
 import type { WindowType } from "./types";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface MobileAppsLauncherProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenWindow: (type: WindowType) => void;
   onOpenFolder: (id: string) => void;
+  onOpenPage: (slug: string) => void;
 }
 
 interface AppEntry {
@@ -40,7 +43,8 @@ interface AppSection {
   items: AppEntry[];
 }
 
-export function MobileAppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: MobileAppsLauncherProps) {
+export function MobileAppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder, onOpenPage }: MobileAppsLauncherProps) {
+  const { document: content, includeUnpublished } = usePortfolioContent();
   const reduced = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -59,7 +63,7 @@ export function MobileAppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder
     {
       title: "Main",
       items: [
-        { id: "about", label: "About Designwithrahma", icon: <User size={20} />, action: () => onOpenWindow("about") },
+        { id: "about", label: `About ${content.site.brandName || "Portfolio"}`, icon: <User size={20} />, action: () => onOpenWindow("about") },
         { id: "work", label: "Projects & Work", icon: <LayoutGrid size={20} />, action: () => onOpenWindow("work") },
         { id: "services", label: "Services", icon: <LayoutList size={20} />, action: () => onOpenWindow("services") },
         { id: "contact", label: "Contact", icon: <Mail size={20} />, action: () => onOpenWindow("contact") },
@@ -100,13 +104,24 @@ export function MobileAppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder
     },
   ];
 
-  const filteredSections = sections.map(section => ({
+  const pageItems: AppEntry[] = [...content.pages]
+    .filter((page) => includeUnpublished || (page.visibility === "published" && page.navigation))
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((page) => ({ id: `page-${page.slug}`, label: page.title, icon: <Layers3 size={20} />, action: () => onOpenPage(page.slug) }));
+  const allSections = [
+    ...sections.slice(0, 3),
+    ...(pageItems.length ? [{ title: "Pages", items: pageItems }] : []),
+    ...sections.slice(3),
+  ];
+  const filteredSections = allSections.map((section) => ({
     ...section,
-    items: section.items.filter(item => 
-      item.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      item.id.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  })).filter(section => section.items.length > 0);
+    items: section.items.filter((item) => {
+      const isFolder = item.id.startsWith("folder-");
+      const isPage = item.id.startsWith("page-");
+      const isVisible = isFolder || isPage || item.id === "settings" || content.desktop.visibleApps.includes(item.id);
+      return isVisible && (item.label.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase()));
+    }),
+  })).filter((section) => section.items.length > 0);
 
   const handleAction = (action: () => void) => {
     action();

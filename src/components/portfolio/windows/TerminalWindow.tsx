@@ -1,7 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Terminal, Send, HelpCircle } from "lucide-react";
-import { PROJECTS } from "@/data/projects";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   onOpenProject: (id: string) => void;
@@ -13,18 +13,20 @@ interface Props {
 
 interface CommandHistory {
   cmd: string;
-  output: string | React.ReactNode;
+  output: string | ReactNode;
   time: string;
 }
 
 export function TerminalWindow({ onOpenProject, onOpenWindow, onToggleSounds }: Props) {
+  const { projects: contentProjects, document: content } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
   const [input, setInput] = useState("");
-  const [history, setHistory] = useState<CommandHistory[]>([
+  const [history, setHistory] = useState<CommandHistory[]>(() => [
     {
       cmd: "init",
       output: (
         <div className="space-y-1 text-emerald-400">
-          <p className="font-bold">Designwithrahma Terminal [Version 2026.4.2]</p>
+          <p className="font-bold">{content.site.brandName} Terminal</p>
           <p className="text-white/60">Type <span className="text-emerald-300 font-bold">help</span> to view available commands.</p>
         </div>
       ),
@@ -79,9 +81,9 @@ export function TerminalWindow({ onOpenProject, onOpenWindow, onToggleSounds }: 
       case "about":
         output = (
           <div className="space-y-1 text-white/80">
-            <p className="font-bold text-white">{PORTFOLIO_CONFIG.identity.name} — {PORTFOLIO_CONFIG.identity.role}</p>
-            <p className="text-white/60">{PORTFOLIO_CONFIG.identity.bio}</p>
-            <p className="text-emerald-400 text-xs mt-1">Location: {PORTFOLIO_CONFIG.identity.location} | Status: {PORTFOLIO_CONFIG.identity.status}</p>
+            <p className="font-bold text-white">{content.about.displayName || content.site.brandName} — {content.about.discipline}</p>
+            <p className="text-white/60">{content.about.biography || content.about.introduction}</p>
+            <p className="text-emerald-400 text-xs mt-1">Location: {content.about.location} | Status: {content.contact.availability}</p>
           </div>
         );
         onOpenWindow("about");
@@ -151,7 +153,7 @@ export function TerminalWindow({ onOpenProject, onOpenWindow, onToggleSounds }: 
 
       case "contact":
       case "email":
-        output = <span className="text-emerald-400">Opening Contact portal ({PORTFOLIO_CONFIG.contact.email})...</span>;
+        output = <span className="text-emerald-400">Opening Contact portal ({content.contact.email})...</span>;
         onOpenWindow("contact");
         break;
 
@@ -160,9 +162,9 @@ export function TerminalWindow({ onOpenProject, onOpenWindow, onToggleSounds }: 
         output = (
           <div className="space-y-1.5 text-white/80">
             <p className="text-emerald-300 font-semibold">Core Capabilities:</p>
-            <p><span className="text-white/50">Development:</span> {PORTFOLIO_CONFIG.resume.skills.development.join(", ")}</p>
-            <p><span className="text-white/50">Design:</span> {PORTFOLIO_CONFIG.resume.skills.design.join(", ")}</p>
-            <p><span className="text-white/50">Tools:</span> {PORTFOLIO_CONFIG.resume.skills.tools.join(", ")}</p>
+            <p><span className="text-white/50">Development:</span> {content.about.skills.development.join(", ")}</p>
+            <p><span className="text-white/50">Design:</span> {content.about.skills.design.join(", ")}</p>
+            <p><span className="text-white/50">Tools:</span> {content.about.skills.tools.join(", ")}</p>
           </div>
         );
         break;

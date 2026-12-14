@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { IDENTITY } from "@/data/socials";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { hasReturningVisitor } from "@/utils/storage";
 
 /* ── boot-once flag (per tab session) ──────────────────────── */
@@ -22,6 +22,7 @@ export const hasBooted = (): boolean => {
  * Shown once per tab session — repeat entries land on the desktop instantly.
  */
 export function BootIntro() {
+  const { document: content } = usePortfolioContent();
   const reduced = useReducedMotion();
   const [done, setDone] = useState(() => !!reduced || hasBooted());
 
@@ -64,7 +65,7 @@ export function BootIntro() {
             transition={{ duration: 0.4, ease: "easeOut" }}
             className="text-[13px] font-semibold tracking-[0.35em] text-white/90"
           >
-            {IDENTITY.mark}
+            {content.site.brandName || "Portfolio"}
           </motion.span>
           <motion.span
             initial={{ scaleX: 0 }}

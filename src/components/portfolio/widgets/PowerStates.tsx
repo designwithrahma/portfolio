@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Lock, Unlock, Power, ArrowRight, UserCheck } from "lucide-react";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { uiSound } from "@/utils/sound";
 
 interface LockScreenProps {
@@ -10,6 +10,8 @@ interface LockScreenProps {
 }
 
 export function LockScreen({ isLocked, onUnlock }: LockScreenProps) {
+  const { document: content } = usePortfolioContent();
+  const ownerName = content.about.displayName || content.site.brandName;
   const [timeStr, setTimeStr] = useState("");
   const [dateStr, setDateStr] = useState("");
 
@@ -61,7 +63,7 @@ export function LockScreen({ isLocked, onUnlock }: LockScreenProps) {
           <div className="flex flex-col items-center space-y-4 max-w-xs text-center">
             <div className="relative w-20 h-20 rounded-full border-2 border-white/20 bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-white shadow-2xl">
               <span className="text-2xl font-bold font-mono">
-                {PORTFOLIO_CONFIG.identity.name.slice(0, 2)}
+                {ownerName.slice(0, 2)}
               </span>
               <div className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-emerald-500 border-2 border-black flex items-center justify-center">
                 <UserCheck size={12} className="text-black" />
@@ -70,10 +72,10 @@ export function LockScreen({ isLocked, onUnlock }: LockScreenProps) {
 
             <div>
               <h2 className="text-lg font-semibold tracking-tight text-white">
-                {PORTFOLIO_CONFIG.identity.name}
+                {ownerName}
               </h2>
               <p className="text-xs text-white/50 font-mono">
-                {PORTFOLIO_CONFIG.identity.role}
+                {content.about.discipline}
               </p>
             </div>
 
@@ -106,6 +108,7 @@ interface CRTShutDownProps {
 }
 
 export function CRTShutDown({ isShutDown, onPowerOn }: CRTShutDownProps) {
+  const { document: content } = usePortfolioContent();
   if (!isShutDown) return null;
 
   return (
@@ -127,7 +130,7 @@ export function CRTShutDown({ isShutDown, onPowerOn }: CRTShutDownProps) {
             SYSTEM POWERED OFF
           </h2>
           <p className="font-mono text-xs text-white/40">
-            Designwithrahma Operating Engine is resting.
+            {content.site.brandName || "Portfolio"} Operating Engine is resting.
           </p>
         </div>
 
