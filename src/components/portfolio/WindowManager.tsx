@@ -37,8 +37,9 @@ interface WindowManagerProps {
   onFocus: (id: string) => void;
   onOpenProject: (id: string, opts?: { from?: "work" }) => void;
   onOpenWindow: (type: WindowType) => void;
-  onOpenContactWithScope?: (msg: string) => void;
-  contactScope?: { text: string; id: number };
+  contactMessage: string;
+  onChangeContactMessage: (message: string) => void;
+  onOpenContactWithScope: (msg: string) => void;
   onToggleSounds: () => void;
   onResetLayout: () => void;
   /** Appearance + motion preferences forwarded to the Settings app. */
@@ -79,8 +80,9 @@ export function WindowManager({
   onFocus,
   onOpenProject,
   onOpenWindow,
+  contactMessage,
+  onChangeContactMessage,
   onOpenContactWithScope,
-  contactScope,
   onToggleSounds,
   onResetLayout,
   appearance,
@@ -147,7 +149,7 @@ export function WindowManager({
           body: <WorkWindow onOpenProject={(id) => onOpenProject(id, { from: "work" })} />,
         };
       case "contact":
-        return { ...METAS.contact, body: <ContactWindow scope={contactScope} /> };
+        return { ...METAS.contact, body: <ContactWindow message={contactMessage} onMessageChange={onChangeContactMessage} /> };
       case "terminal":
         return {
           ...METAS.terminal,
@@ -181,7 +183,7 @@ export function WindowManager({
       case "paint":
         return { ...METAS.paint, body: <PaintWindow /> };
       case "arcade":
-        return { ...METAS.arcade, body: <ArcadeWindow /> };
+        return { ...METAS.arcade, body: <ArcadeWindow active={win.id === activeWindowId && !minimizedIds.has(win.id) && !suppressEscape} /> };
       case "estimator":
         return {
           ...METAS.estimator,

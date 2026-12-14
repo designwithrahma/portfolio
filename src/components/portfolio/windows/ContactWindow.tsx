@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, ArrowUpRight, Check, Copy, Send } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { AlertCircle, ArrowUpRight, Check, Copy, LoaderCircle, Send } from "lucide-react";
+import { PORTFOLIO_CONFIG } from "@/config/portfolio";
 import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { SOCIAL_ICONS } from "../icons";
 import { copyText } from "@/utils/clipboard";
@@ -25,15 +26,17 @@ function safeWebLink(value?: string) {
   return /^https?:/i.test(href) ? href : undefined;
 }
 
-export function ContactWindow({ scope }: { scope?: { text: string; id: number } }) {
+type Status = "idle" | "sending" | "sent" | "error";
+
+export function ContactWindow({ message, onMessageChange }: { message: string; onMessageChange: (value: string) => void }) {
   const { document, includeUnpublished } = usePortfolioContent();
   const contact = document.contact;
   const email = contact.email;
   const socials = contact.socials.filter((social) => (includeUnpublished || social.visibility === "published") && Boolean(safeContactLink(social.href)));
   const bookingUrl = safeWebLink(contact.bookingUrl);
-  const [message, setMessage] = useState(scope?.text ?? "");
-  useEffect(() => { if (scope) setMessage(scope.text); }, [scope]);
+  const formEndpoint = PORTFOLIO_CONFIG.contact.formEndpoint;
   const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
 
   const copyEmail = async () => {
@@ -47,38 +50,63 @@ export function ContactWindow({ scope }: { scope?: { text: string; id: number } 
     }
   };
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (status === "sending" || status === "sent") return;
+
     const form = e.currentTarget;
     const values = new FormData(form);
     const name = String(values.get("name") ?? "").trim();
     const senderEmail = String(values.get("email") ?? "").trim();
-    const message = String(values.get("message") ?? "").trim();
+    const messageText = String(values.get("message") ?? "").trim();
+    const endpoint = formEndpoint;
 
-    if (!name || !senderEmail || !message) {
+    if (!name || !senderEmail || !messageText) {
+      setStatus("error");
       setError("Please complete every field before sending.");
       return;
     }
     if (!EMAIL_PATTERN.test(senderEmail)) {
+      setStatus("error");
       setError("That email address does not look valid.");
       return;
     }
-    if (message.length < 10) {
+    if (messageText.length < 10) {
+      setStatus("error");
       setError("Add a little more detail so I can reply properly.");
       return;
     }
-
-    if (!email) {
+    if (!endpoint && !email) {
+      setStatus("error");
       setError("The owner has not configured a contact email address yet.");
       return;
     }
 
     setError(null);
+    if (endpoint) {
+      setStatus("sending");
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Message was not accepted.");
+        setStatus("sent");
+        form.reset();
+        onMessageChange("");
+        window.setTimeout(() => setStatus("idle"), 4000);
+      } catch {
+        setStatus("error");
+        setError("Sending failed. Please email me directly instead.");
+      }
+      return;
+    }
 
-    /* No delivery endpoint is configured. Hand the completed message to the
-       visitor's email client without claiming that it was delivered. */
+    /* Without an endpoint, hand off to the visitor's email client. */
     const subject = encodeURIComponent(`Portfolio enquiry from ${name}`);
-    const body = encodeURIComponent(`${message}\n\nFrom: ${name} <${senderEmail}>`);
+    const body = encodeURIComponent(`${messageText}\n\nFrom: ${name} <${senderEmail}>`);
+    setStatus("idle");
     window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
   };
 
@@ -202,7 +230,7 @@ export function ContactWindow({ scope }: { scope?: { text: string; id: number } 
               required
               name="message"
               value={message}
-              onChange={(event) => setMessage(event.target.value)}
+              onChange={(event) => onMessageChange(event.target.value)}
               rows={7}
               placeholder="What are we building? Timeline, budget range, references — anything helps."
               className="w-full resize-none rounded-[10px] border border-ink/12 bg-white px-3.5 py-3 text-[16px] sm:text-[14px] leading-[1.6] text-ink placeholder:text-ink/30 outline-none transition-colors focus:border-ink/45"
@@ -221,19 +249,21 @@ export function ContactWindow({ scope }: { scope?: { text: string; id: number } 
 
           <button
             type="submit"
+            disabled={status === "sending" || status === "sent"}
             className={[
               "inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] text-[13px] font-medium transition-all active:translate-y-px disabled:cursor-default",
-              "bg-ink text-paper hover:bg-black",
+              status === "sent" ? "bg-emerald-600 text-white" : "bg-ink text-paper hover:bg-black",
             ].join(" ")}
           >
-            <>
-              Continue in email
-              <Send size={13} />
-            </>
+            {status === "sending" ? <><LoaderCircle className="animate-spin" size={14} /> Sending…</>
+              : status === "sent" ? <><Check size={14} /> Message accepted</>
+                : <>{formEndpoint ? "Send message" : "Continue in email"}<Send size={13} /></>}
           </button>
 
           <p className="text-center text-[12px] leading-5 text-ink/60">
-            {"This opens your email app with the message ready to send. Delivery is not reported by this portfolio."}
+            {formEndpoint
+              ? "Your message will be submitted to the configured contact endpoint."
+              : "This opens your email app with the message ready to send. Delivery is not reported by this portfolio."}
           </p>
         </form>
       </div>

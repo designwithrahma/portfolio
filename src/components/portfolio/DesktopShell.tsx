@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import { type Breakpoint, type Project } from "@/data/projects";
 import type { ContentPage } from "@/cms/schema";
 import { usePortfolioContent } from "@/cms/PortfolioProvider";
+import { initialWindowState, windowReducer } from "./windowState";
 import { getFolder } from "@/config/folders";
 import { WALLPAPERS } from "@/data/media";
 import { useBreakpoint, useIsTouch } from "@/hooks/useBreakpoint";
@@ -101,10 +102,9 @@ export function DesktopShell() {
   const visibleApps = content.desktop.visibleApps;
   const getProject = useCallback((id: string) => PROJECTS.find((project) => project.id === id || project.slug === id), [PROJECTS]);
   const initialWindow = contentLoading ? null : safeHashToWindow(window.location.hash, PROJECTS, PAGES);
-  const [contactScope, setContactScope] = useState<{ text: string; id: number } | undefined>();
-  const [windows, setWindows] = useState<ManagedWindow[]>(initialWindow ? [initialWindow] : []);
-  const [activeWindowId, setActiveWindowId] = useState<string | null>(initialWindow?.id ?? null);
-  const [minimizedIds, setMinimizedIds] = useState<Set<string>>(new Set());
+  const [windowState, dispatchWindow] = useReducer(windowReducer, initialWindow, initialWindowState);
+  const { windows, activeWindowId, minimizedIds } = windowState;
+  const [contactMessage, setContactMessage] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
   const [quickLookId, setQuickLookId] = useState<string | null>(null);
@@ -156,7 +156,7 @@ export function DesktopShell() {
   const mouseY = useMotionValue(0);
   const historyNavigationRef = useRef(false);
   const routeInitializedRef = useRef(false);
-  const [routeReady, setRouteReady] = useState(!contentLoading);
+  const [routeReady, setRouteReady] = useState(false);
   const visibleWindowCount = windows.reduce(
     (count, item) => count + (minimizedIds.has(item.id) ? 0 : 1),
     0,
@@ -186,20 +186,7 @@ export function DesktopShell() {
     const applyRoute = (fromHistory = false) => {
       const next = safeHashToWindow(window.location.hash, PROJECTS, PAGES);
       if (fromHistory) historyNavigationRef.current = true;
-      if (!next) {
-        setWindows([]);
-        setActiveWindowId(null);
-        setMinimizedIds(new Set());
-        setRouteReady(true);
-        return;
-      }
-      setWindows((current) => current.some((item) => item.id === next.id) ? current : [...current, next]);
-      setActiveWindowId(next.id);
-      setMinimizedIds((current) => {
-        const updated = new Set(current);
-        updated.delete(next.id);
-        return updated;
-      });
+      dispatchWindow(next ? { type: "open", window: next } : { type: "reset" });
       setRouteReady(true);
     };
     const onHistoryRoute = () => applyRoute(true);
@@ -286,13 +273,7 @@ export function DesktopShell() {
     const id = `win-${type}`;
     uiSound.play("open");
     setOrigin(null);
-    setWindows((current) => current.some((item) => item.id === id) ? current : [...current, { id, type } as ManagedWindow]);
-    setActiveWindowId(id);
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "open", window: { id, type } as ManagedWindow });
     /* Recent-items foundation for Part 2. */
     if (type !== "shortcuts") {
       setRecentItems(
@@ -301,6 +282,11 @@ export function DesktopShell() {
     }
   }, []);
 
+  const openContactWithScope = useCallback((summary: string) => {
+    setContactMessage((draft) => draft.includes(summary) ? draft : [draft, summary].filter(Boolean).join("\n\n"));
+    openWindow("contact");
+  }, [openWindow]);
+
   const openProject = useCallback((projectId: string, options?: { from?: "work" }) => {
     if (!getProject(projectId)) {
       notify("Project not found", projectId);
@@ -308,13 +294,7 @@ export function DesktopShell() {
     }
     const id = `win-project-${projectId}`;
     uiSound.play("open");
-    setWindows((current) => [...current.filter((item) => item.id !== id), { id, type: "project", projectId, from: options?.from }]);
-    setActiveWindowId(id);
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "open", window: { id, type: "project", projectId, from: options?.from } });
     setRecentItems(
       pushRecentItem({
         id: projectId,
@@ -333,13 +313,7 @@ export function DesktopShell() {
     const id = `win-page-${page.slug}`;
     uiSound.play("open");
     setOrigin(null);
-    setWindows((current) => current.some((item) => item.id === id) ? current : [...current, { id, type: "page", slug: page.slug }]);
-    setActiveWindowId(id);
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "open", window: { id, type: "page", slug: page.slug } });
     setRecentItems(pushRecentItem({ id, type: "app", title: page.title }));
   }, [PAGES, includeUnpublished, notify]);
 
@@ -356,13 +330,7 @@ export function DesktopShell() {
     const id = `win-folder-${folderId}`;
     uiSound.play("open");
     setOrigin(null);
-    setWindows((current) => current.some((item) => item.id === id) ? current : [...current, { id, type: "folder", folderId }]);
-    setActiveWindowId(id);
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "open", window: { id, type: "folder", folderId } });
   }, [notify]);
 
   /** Recent list is re-read after opens so the System Menu stays current. */
@@ -393,38 +361,16 @@ export function DesktopShell() {
   }, []);
 
   const closeWindow = useCallback((id: string) => {
-    if (id === "win-contact") setContactScope(undefined);
     uiSound.play("close");
-    setWindows((current) => {
-      const remaining = current.filter((item) => item.id !== id);
-      setActiveWindowId((active) => active === id ? remaining[remaining.length - 1]?.id ?? null : active);
-      return remaining;
-    });
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "close", id });
   }, []);
 
   const minimizeWindow = useCallback((id: string) => {
     uiSound.play("minimize");
-    setMinimizedIds((current) => new Set(current).add(id));
-    setActiveWindowId((active) => {
-      if (active !== id) return active;
-      const remaining = windows.filter((item) => item.id !== id && !minimizedIds.has(item.id));
-      return remaining[remaining.length - 1]?.id ?? null;
-    });
-  }, [minimizedIds, windows]);
-
-  const focusWindow = useCallback((id: string) => {
-    setActiveWindowId(id);
-    setMinimizedIds((current) => {
-      const updated = new Set(current);
-      updated.delete(id);
-      return updated;
-    });
+    dispatchWindow({ type: "minimize", id });
   }, []);
+
+  const focusWindow = useCallback((id: string) => dispatchWindow({ type: "focus", id }), []);
 
 
   const toggleSounds = useCallback(() => {
@@ -635,7 +581,7 @@ export function DesktopShell() {
       onPointerMove={onPointerMove}
       onContextMenu={onContextMenu}
     >
-      <BackgroundScene wallpaper={WALLPAPERS[0]} mouseX={mouseX} mouseY={mouseY} parallax={parallax} motionEnabled={motionAllowed} />
+      <BackgroundScene wallpaper={WALLPAPERS[0]} mouseX={mouseX} mouseY={mouseY} parallax={parallax} motionAllowed={motionAllowed} />
       <WeatherAtmosphere weather={weatherEffects && motionAllowed ? weather : "clear"} />
       <IdentityMark
         hasCustomLayout={Object.keys(offsets).length > 0}
@@ -749,8 +695,9 @@ export function DesktopShell() {
         onFocus={focusWindow}
         onOpenProject={openProject}
         onOpenWindow={openWindow}
-        contactScope={contactScope}
-        onOpenContactWithScope={(text) => { setContactScope({ text, id: Date.now() }); openWindow("contact"); }}
+        contactMessage={contactMessage}
+        onChangeContactMessage={setContactMessage}
+        onOpenContactWithScope={openContactWithScope}
         onToggleSounds={toggleSounds}
         onResetLayout={resetIcons}
         appearance={{

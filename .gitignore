@@ -3,3 +3,8 @@ bg.gif
 .env
 .env.*
 !.env.example
+node_modules/
+dist/
+/index.zip
+/test-results/
+/playwright-report/
