@@ -20,11 +20,11 @@ test("requesting a quote carries services and tier into an existing contact draf
   const message = page.getByRole("textbox", { name: "Message", exact: true });
   await message.fill("We launch in April.");
   await page.evaluate(() => { location.hash = "/estimator"; });
-  await page.getByRole("button", { name: "Brand Identity & Art Direction" }).click();
+  await page.getByRole("button", { name: /Business Websites/ }).click();
   await page.getByRole("button", { name: /Flagship/ }).click();
   await page.getByRole("button", { name: "Request a Quote" }).click();
   await expect(page).toHaveURL(/#\/contact$/);
-  await expect(message).toHaveValue(/We launch in April\.[\s\S]*Brand Identity & Art Direction[\s\S]*Tier: Flagship/);
+  await expect(message).toHaveValue(/We launch in April\.[\s\S]*Business Websites[\s\S]*Tier: Flagship/);
 });
 
 test("wallpaper switches to a still for either motion preference", async ({ page }) => {
