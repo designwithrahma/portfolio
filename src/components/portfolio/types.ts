@@ -34,7 +34,8 @@ export type ManagedWindow =
   | { id: string; type: "playground" }
   | { id: string; type: "services" }
   | { id: string; type: "folder"; folderId: string }
-  | { id: string; type: "project"; projectId: string; from?: "work" };
+  | { id: string; type: "project"; projectId: string; from?: "work" }
+  | { id: string; type: "page"; slug: string };
 
 export const windowToHash = (w: ManagedWindow | null): string => {
   if (!w) return "#/";
@@ -73,6 +74,8 @@ export const windowToHash = (w: ManagedWindow | null): string => {
       return `#/folder/${w.folderId}`;
     case "project":
       return `#/work/${w.projectId}`;
+    case "page":
+      return `#/page/${w.slug}`;
   }
 };
 
@@ -97,6 +100,10 @@ export const hashToWindow = (hash: string): ManagedWindow | null => {
   if (clean.startsWith("folder/")) {
     const id = clean.slice(7);
     if (id) return { id: `win-folder-${id}`, type: "folder", folderId: id };
+  }
+  if (clean.startsWith("page/")) {
+    const slug = clean.slice(5);
+    if (slug) return { id: `win-page-${slug}`, type: "page", slug };
   }
   if (clean.startsWith("work/")) {
     const id = clean.slice(5);

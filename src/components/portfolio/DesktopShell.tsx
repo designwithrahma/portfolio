@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { type Breakpoint, type Project } from "@/data/projects";
+import type { ContentPage } from "@/cms/schema";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { initialWindowState, windowReducer } from "./windowState";
-import { PROJECTS, getProject, type Breakpoint, type Project } from "@/data/projects";
 import { getFolder } from "@/config/folders";
 import { WALLPAPERS } from "@/data/media";
 import { useBreakpoint, useIsTouch } from "@/hooks/useBreakpoint";
@@ -84,18 +86,24 @@ const loadOffsets = (): Record<string, IconOffset> =>
   loadDesktopLayout() as Record<string, IconOffset>;
 
 /** Reject unknown project/folder ids before they can create a broken window. */
-const safeHashToWindow = (hash: string): ManagedWindow | null => {
+const safeHashToWindow = (hash: string, projects: Project[], pages: ContentPage[]): ManagedWindow | null => {
   const route = hashToWindow(hash);
   if (!route) return null;
-  if (route.type === "project" && !getProject(route.projectId)) return null;
+  if (route.type === "project" && !projects.some((project) => project.id === route.projectId || project.slug === route.projectId)) return null;
   if (route.type === "folder" && !getFolder(route.folderId)) return null;
+  if (route.type === "page" && !pages.some((page) => page.slug === route.slug)) return null;
   return route;
 };
 
 export function DesktopShell() {
-  const [{ windows, activeWindowId, minimizedIds }, dispatchWindow] = useReducer(
-    windowReducer, window.location.hash, (hash) => initialWindowState(safeHashToWindow(hash)),
-  );
+  const { projects: contentProjects, document: content, loading: contentLoading, includeUnpublished } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
+  const PAGES = content.pages;
+  const visibleApps = content.desktop.visibleApps;
+  const getProject = useCallback((id: string) => PROJECTS.find((project) => project.id === id || project.slug === id), [PROJECTS]);
+  const initialWindow = contentLoading ? null : safeHashToWindow(window.location.hash, PROJECTS, PAGES);
+  const [windowState, dispatchWindow] = useReducer(windowReducer, initialWindow, initialWindowState);
+  const { windows, activeWindowId, minimizedIds } = windowState;
   const [contactMessage, setContactMessage] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [hoveredProjectId, setHoveredProjectId] = useState<string | null>(null);
@@ -106,7 +114,7 @@ export function DesktopShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [musicPlayerOpen, setMusicPlayerOpen] = useState(false);
-  const [storedPreferences] = useState<DesktopPreferences>(loadPreferences);
+  const storedPreferences = useRef<DesktopPreferences>(loadPreferences()).current;
   const [weather, setWeather] = useState<WeatherMode>(storedPreferences.weather as WeatherMode);
   const [saver, setSaver] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
@@ -148,6 +156,7 @@ export function DesktopShell() {
   const mouseY = useMotionValue(0);
   const historyNavigationRef = useRef(false);
   const routeInitializedRef = useRef(false);
+  const [routeReady, setRouteReady] = useState(false);
   const visibleWindowCount = windows.reduce(
     (count, item) => count + (minimizedIds.has(item.id) ? 0 : 1),
     0,
@@ -173,26 +182,32 @@ export function DesktopShell() {
   }, []);
 
   useEffect(() => {
-    const applyRoute = () => {
-      historyNavigationRef.current = true;
-      const next = safeHashToWindow(window.location.hash);
+    if (contentLoading) return;
+    const applyRoute = (fromHistory = false) => {
+      const next = safeHashToWindow(window.location.hash, PROJECTS, PAGES);
+      if (fromHistory) historyNavigationRef.current = true;
       dispatchWindow(next ? { type: "open", window: next } : { type: "reset" });
+      setRouteReady(true);
     };
-    window.addEventListener("popstate", applyRoute);
-    window.addEventListener("hashchange", applyRoute);
+    const onHistoryRoute = () => applyRoute(true);
+    applyRoute();
+    window.addEventListener("popstate", onHistoryRoute);
+    window.addEventListener("hashchange", onHistoryRoute);
     return () => {
-      window.removeEventListener("popstate", applyRoute);
-      window.removeEventListener("hashchange", applyRoute);
+      window.removeEventListener("popstate", onHistoryRoute);
+      window.removeEventListener("hashchange", onHistoryRoute);
     };
-  }, []);
+  }, [contentLoading, PAGES, PROJECTS]);
 
   useEffect(() => {
+    if (contentLoading || !routeReady) return;
     const active = windows.find((item) => item.id === activeWindowId) ?? null;
     const target = windowToHash(active);
     const url = `${window.location.pathname}${window.location.search}${target}`;
 
     if (!routeInitializedRef.current) {
       routeInitializedRef.current = true;
+      historyNavigationRef.current = false;
       if (window.location.hash !== target) history.replaceState(null, "", url);
       return;
     }
@@ -201,7 +216,7 @@ export function DesktopShell() {
       return;
     }
     if (window.location.hash !== target) history.pushState(null, "", url);
-  }, [activeWindowId, windows]);
+  }, [activeWindowId, contentLoading, routeReady, windows]);
 
   /* Preferences persist together so one write covers the whole workspace. */
   useEffect(() => {
@@ -267,6 +282,11 @@ export function DesktopShell() {
     }
   }, []);
 
+  const openContactWithScope = useCallback((summary: string) => {
+    setContactMessage((draft) => draft.includes(summary) ? draft : [draft, summary].filter(Boolean).join("\n\n"));
+    openWindow("contact");
+  }, [openWindow]);
+
   const openProject = useCallback((projectId: string, options?: { from?: "work" }) => {
     if (!getProject(projectId)) {
       notify("Project not found", projectId);
@@ -282,7 +302,20 @@ export function DesktopShell() {
         title: PROJECTS.find((project) => project.id === projectId)?.title ?? projectId,
       }),
     );
-  }, [notify]);
+  }, [getProject, notify, PROJECTS]);
+
+  const openPage = useCallback((slug: string) => {
+    const page = PAGES.find((entry) => entry.slug === slug && (includeUnpublished || entry.visibility === "published"));
+    if (!page) {
+      notify("Page not found", slug);
+      return;
+    }
+    const id = `win-page-${page.slug}`;
+    uiSound.play("open");
+    setOrigin(null);
+    dispatchWindow({ type: "open", window: { id, type: "page", slug: page.slug } });
+    setRecentItems(pushRecentItem({ id, type: "app", title: page.title }));
+  }, [PAGES, includeUnpublished, notify]);
 
   const openProjectFromIcon = useCallback((project: Project, rect?: DOMRect) => {
     setOrigin(rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null);
@@ -311,7 +344,7 @@ export function DesktopShell() {
     void copyText(url).then((copied) => {
       notify(copied ? "Project link copied" : "Could not copy link", project?.title, copied ? "success" : "info");
     });
-  }, [notify]);
+  }, [notify, PROJECTS]);
 
   const toggleFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
@@ -338,6 +371,7 @@ export function DesktopShell() {
   }, []);
 
   const focusWindow = useCallback((id: string) => dispatchWindow({ type: "focus", id }), []);
+
 
   const toggleSounds = useCallback(() => {
     setSoundsOn((current) => {
@@ -396,7 +430,7 @@ export function DesktopShell() {
         category: project.category,
         year: project.year,
       })),
-      { id: "services", title: "Services", category: "Services", year: "2026" },
+      ...(visibleApps.includes("services") ? [{ id: "services", title: "Services", category: "Services", year: "2026" }] : []),
     ];
     const sorted = [...desktopItems].sort((a, b) => {
       if (by === "name") return a.title.localeCompare(b.title);
@@ -419,7 +453,7 @@ export function DesktopShell() {
     });
     setOffsets(next);
     uiSound.play("switch");
-  }, [bp]);
+  }, [bp, PROJECTS, visibleApps]);
 
   const selectProject = useCallback((id: string, multi = false) => {
     setSelectedIds((current) => {
@@ -519,7 +553,7 @@ export function DesktopShell() {
     return () => { window.clearTimeout(show); window.clearTimeout(hide); };
   }, [reduced, touch]);
 
-  const activeWindowTypes = new Set<WindowType>(windows.map((item) => item.type === "project" ? "work" : item.type));
+  const activeWindowTypes = new Set<WindowType>(windows.flatMap((item) => item.type === "project" ? ["work" as const] : item.type === "page" ? [] : [item.type]));
 
   const [hintsDismissed, setHintsDismissed] = useState(false);
   useEffect(() => {
@@ -572,6 +606,7 @@ export function DesktopShell() {
         recentItems={recentItems}
         onOpenRecent={(entry) => {
           if (entry.type === "project") openProject(entry.id);
+          else if (entry.id.startsWith("win-page-")) openPage(entry.id.slice("win-page-".length));
           else openWindow(entry.id.replace(/^win-/, "") as WindowType);
         }}
         onClearRecent={() => {
@@ -606,7 +641,7 @@ export function DesktopShell() {
         onSelectProject={selectProject}
         onSelectMultiple={(ids) => setSelectedIds(new Set(ids))}
         iconScale={ICON_SIZE_SCALE[iconSize]}
-        onOpenServices={() => openWindow("services")}
+        onOpenServices={visibleApps.includes("services") ? () => openWindow("services") : undefined}
         onServicesContextMenu={(x, y, mobile) => {
           setMenu(null);
           setProjectMenu(null);
@@ -662,10 +697,7 @@ export function DesktopShell() {
         onOpenWindow={openWindow}
         contactMessage={contactMessage}
         onChangeContactMessage={setContactMessage}
-        onOpenContactWithScope={(summary) => {
-          setContactMessage((draft) => draft.includes(summary) ? draft : [draft, summary].filter(Boolean).join("\n\n"));
-          openWindow("contact");
-        }}
+        onOpenContactWithScope={openContactWithScope}
         onToggleSounds={toggleSounds}
         onResetLayout={resetIcons}
         appearance={{
@@ -767,6 +799,7 @@ export function DesktopShell() {
             onOpenShortcuts={() => setShortcutsOpen(true)}
             onOpenServices={() => openWindow("services")}
             onOpenProject={openProject}
+            onOpenPage={openPage}
             onQuickLook={setQuickLookId}
             onToggleSounds={toggleSounds}
             onResetIcons={resetIcons}
@@ -800,6 +833,7 @@ export function DesktopShell() {
         onClose={() => setAppsLauncherOpen(false)}
         onOpenWindow={openWindow}
         onOpenFolder={openFolder}
+        onOpenPage={openPage}
       />
 
       <MobileAppsLauncher
@@ -807,6 +841,7 @@ export function DesktopShell() {
         onClose={() => setAppsLauncherOpen(false)}
         onOpenWindow={openWindow}
         onOpenFolder={openFolder}
+        onOpenPage={openPage}
       />
 
       <WelcomePanel
@@ -858,6 +893,11 @@ export function DesktopShell() {
       <CRTShutDown isShutDown={isShutDown} onPowerOn={() => setIsShutDown(false)} />
       <CustomCursor />
       <BootIntro />
+      {content.site.footer && (
+        <footer aria-label="Site footer" className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+88px)] left-4 z-10 max-w-[min(72vw,420px)] whitespace-pre-line font-mono text-[9px] leading-4 text-white/50 sm:bottom-5 sm:left-6">
+          {content.site.footer}
+        </footer>
+      )}
     </main>
   );
 }

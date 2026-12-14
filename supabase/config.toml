@@ -1,0 +1,10 @@
+project_id = "designwithrahma-portfolio"
+
+[functions.upload-image]
+verify_jwt = true
+
+[functions.publish-portfolio]
+verify_jwt = true
+
+[functions.delete-image]
+verify_jwt = true

@@ -19,9 +19,10 @@ import { DiagnosticsWindow } from "./windows/DiagnosticsWindow";
 import { PlaygroundWindow } from "./windows/PlaygroundWindow";
 import { ServicesWindow } from "./windows/ServicesWindow";
 import { FolderWindow } from "./windows/FolderWindow";
+import { ContentPageWindow } from "./windows/ContentPageWindow";
 import { getFolder } from "@/config/folders";
-import { getProject } from "@/data/projects";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import type { Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface WindowManagerProps {
   windows: ManagedWindow[];
@@ -49,7 +50,7 @@ interface WindowManagerProps {
 }
 
 const METAS: Record<string, { title: string; kicker: string }> = {
-  about: { title: "About", kicker: `${PORTFOLIO_CONFIG.identity.mark} — PROFILE` },
+  about: { title: "About", kicker: "PROFILE" },
   work: { title: "Selected Work", kicker: "INDEX — 2024 → 2026" },
   contact: { title: "Contact", kicker: "SAY HELLO" },
   terminal: { title: "Terminal Shell", kicker: "CLI ENGINE v2.6" },
@@ -86,6 +87,9 @@ export function WindowManager({
   onResetLayout,
   appearance,
 }: WindowManagerProps) {
+  const { document: content, projects: contentProjects, includeUnpublished } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
+  const getProject = (id: string) => PROJECTS.find((project) => project.id === id || project.slug === id);
   const reduced = useReducedMotion();
   const visibleWindows = windows.filter((item) => !minimizedIds.has(item.id));
   const topWindow =
@@ -124,8 +128,21 @@ export function WindowManager({
           ),
         };
       }
+      case "page": {
+        const page = content.pages.find((entry) => entry.slug === win.slug && (includeUnpublished || entry.visibility === "published"));
+        if (!page) return null;
+        return {
+          title: page.title,
+          kicker: `PUBLIC PAGE · /${page.slug}`,
+          body: <ContentPageWindow page={page} onOpenProject={(id) => onOpenProject(id)} />,
+        };
+      }
       case "about":
-        return { ...METAS.about, body: <AboutWindow onOpenContact={() => onOpenWindow("contact")} /> };
+        return {
+          title: "About",
+          kicker: `${content.site.brandName} — PROFILE`,
+          body: <AboutWindow onOpenContact={() => onOpenWindow("contact")} />,
+        };
       case "work":
         return {
           ...METAS.work,
@@ -172,7 +189,10 @@ export function WindowManager({
           ...METAS.estimator,
           body: (
             <EstimatorWindow
-              onOpenContactWithScope={onOpenContactWithScope}
+              onOpenContactWithScope={(scopeMsg) => {
+                if (onOpenContactWithScope) onOpenContactWithScope(scopeMsg);
+                else onOpenWindow("contact");
+              }}
             />
           ),
         };
@@ -241,6 +261,8 @@ export function WindowManager({
               windowId={win.id}
               windowIndex={idx}
               minimized={minimizedIds.has(win.id)}
+              isActive={isActive}
+              reduceMotion={appearance?.motionMode === "reduced"}
               isMobile={isMobile}
               title={resolved.title}
               kicker={resolved.kicker}

@@ -1,16 +1,10 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Calculator, ArrowRight, Check, Sparkles } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   onOpenContactWithScope: (scopeSummary: string) => void;
 }
-
-const SERVICES = [
-  { id: "brand", label: "Brand Identity & Art Direction" },
-  { id: "product", label: "Product UI / UX Design & Systems" },
-  { id: "web", label: "Full-Stack Web Engineering (Next.js)" },
-  { id: "3d", label: "WebGL / Interactive 3D Physics" },
-];
 
 const SCOPE_TIERS = [
   { id: "mvp", label: "MVP / Sprint (Core Deliverables)" },
@@ -19,8 +13,25 @@ const SCOPE_TIERS = [
 ];
 
 export function EstimatorWindow({ onOpenContactWithScope }: Props) {
-  const [selectedServices, setSelectedServices] = useState<string[]>(["product", "web"]);
+  const { document: content, services } = usePortfolioContent();
+  const serviceOptions = useMemo(
+    () => services.flatMap((category) => category.services.map((service) => ({
+      id: service.id,
+      label: service.title,
+      category: category.title,
+    }))),
+    [services],
+  );
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [selectedTier, setSelectedTier] = useState<string>("scale");
+
+  useEffect(() => {
+    const available = new Set(serviceOptions.map((service) => service.id));
+    setSelectedServices((current) => {
+      const retained = current.filter((id) => available.has(id));
+      return retained.length ? retained : serviceOptions.slice(0, 2).map((service) => service.id);
+    });
+  }, [serviceOptions]);
 
   const toggleService = (id: string) => {
     setSelectedServices((prev) =>
@@ -32,10 +43,11 @@ export function EstimatorWindow({ onOpenContactWithScope }: Props) {
 
   const handleSendToContact = () => {
     const serviceNames = selectedServices
-      .map((id) => SERVICES.find((s) => s.id === id)?.label)
+      .map((id) => serviceOptions.find((service) => service.id === id)?.label)
       .filter(Boolean)
       .join(", ");
-    const scopeMsg = `Hi Designwithrahma, I used your Project Scope Estimator:\n- Services: ${serviceNames}\n- Tier: ${tier.label}\n\nI would like to request a quote. Let's discuss further!`;
+    const ownerName = content.about.displayName || content.site.brandName || "Hello";
+    const scopeMsg = `Hi ${ownerName}, I used your Project Scope Estimator:\n- Services: ${serviceNames || "To be discussed"}\n- Tier: ${tier.label}\n\nI would like to request a quote. Let's discuss further!`;
     onOpenContactWithScope(scopeMsg);
   };
 
@@ -62,12 +74,12 @@ export function EstimatorWindow({ onOpenContactWithScope }: Props) {
             1. Select Required Services
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {SERVICES.map((s) => {
-              const active = selectedServices.includes(s.id);
+            {serviceOptions.map((service) => {
+              const active = selectedServices.includes(service.id);
               return (
                 <button
-                  key={s.id}
-                  onClick={() => toggleService(s.id)}
+                  key={service.id}
+                  onClick={() => toggleService(service.id)}
                   className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
                     active
                       ? "border-emerald-600 bg-emerald-50/50 shadow-sm ring-1 ring-emerald-500/30"
@@ -75,7 +87,8 @@ export function EstimatorWindow({ onOpenContactWithScope }: Props) {
                   }`}
                 >
                   <div className="space-y-0.5">
-                    <p className="text-xs font-semibold text-ink">{s.label}</p>
+                    <p className="text-xs font-semibold text-ink">{service.label}</p>
+                    <p className="text-[10px] text-ink/45">{service.category}</p>
                   </div>
                   <div
                     className={`w-5 h-5 rounded-md flex items-center justify-center border ${
@@ -87,6 +100,7 @@ export function EstimatorWindow({ onOpenContactWithScope }: Props) {
                 </button>
               );
             })}
+            {!serviceOptions.length && <p className="rounded-xl border border-dashed border-ink/15 p-4 text-xs text-ink/55">No public services are listed yet. You can still send a general scope request.</p>}
           </div>
         </div>
 
@@ -135,7 +149,7 @@ export function EstimatorWindow({ onOpenContactWithScope }: Props) {
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
             <span className="text-xs text-white/60 font-sans">
-              Contact: rahmathullah5975@gmail.com
+              {content.contact.email ? `Contact: ${content.contact.email}` : "Email contact is not configured yet."}
             </span>
             <button
               onClick={handleSendToContact}

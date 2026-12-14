@@ -27,7 +27,7 @@ import {
   LayoutList,
   RefreshCw,
 } from "lucide-react";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { DESKTOP_FOLDERS } from "@/config/folders";
 
 interface Props {
@@ -100,6 +100,7 @@ export function ContextMenu({
   onRefreshDesktop,
   onOpenFolder,
 }: Props) {
+  const { document: content } = usePortfolioContent();
   const reduced = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -140,7 +141,7 @@ export function ContextMenu({
       {/* Primary Apps */}
       <button type="button" role="menuitem" onClick={() => { onOpenAbout(); onClose(); }} className={itemCls}>
         <User size={14} className="text-white/55" />
-        <span className="flex-1">About {PORTFOLIO_CONFIG.identity.name}</span>
+        <span className="flex-1">About {content.site.brandName}</span>
         <Kbd>A</Kbd>
       </button>
       <button type="button" role="menuitem" onClick={() => { onOpenWork(); onClose(); }} className={itemCls}>

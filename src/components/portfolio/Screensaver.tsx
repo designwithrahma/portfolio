@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { IDENTITY } from "@/data/socials";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 function BigClock() {
   const [now, setNow] = useState(() => new Date());
@@ -33,6 +33,7 @@ function BigClock() {
  * desktop sinks into a cinematic clock. Any activity wakes it.
  */
 export function Screensaver({ active, trackTitle }: { active: boolean; trackTitle?: string | null }) {
+  const { document: content } = usePortfolioContent();
   const reduced = useReducedMotion();
 
   return (
@@ -51,7 +52,7 @@ export function Screensaver({ active, trackTitle }: { active: boolean; trackTitl
           <BigClock />
 
           <p className="mt-10 text-[11px] font-semibold tracking-[0.35em] text-white/45">
-            {IDENTITY.mark}
+            {content.site.brandName || "Portfolio"}
           </p>
 
           {/* Only shown when the tape deck is actually playing. */}

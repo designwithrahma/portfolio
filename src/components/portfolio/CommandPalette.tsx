@@ -22,15 +22,15 @@ import {
   Sliders,
   Folder,
   LayoutList,
+  Layers3,
   Link as LinkIcon,
   Waves,
   CloudFog,
   MonitorPause,
 } from "lucide-react";
-import { PROJECTS } from "@/data/projects";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { DESKTOP_FOLDERS } from "@/config/folders";
-import { SOCIALS } from "@/data/socials";
 
 const RANK_KEY = "rahma-command-rank";
 
@@ -82,6 +82,7 @@ interface Props {
   onOpenShortcuts: () => void;
   onOpenServices?: () => void;
   onOpenProject: (id: string) => void;
+  onOpenPage: (slug: string) => void;
   onQuickLook?: (id: string) => void;
   onToggleSounds: () => void;
   onResetIcons: () => void;
@@ -163,6 +164,7 @@ export function CommandPalette({
   onOpenShortcuts,
   onOpenServices,
   onOpenProject,
+  onOpenPage,
   onQuickLook,
   onToggleSounds,
   onResetIcons,
@@ -171,6 +173,9 @@ export function CommandPalette({
   onCycleWeather,
   onStartScreensaver,
 }: Props) {
+  const { projects: contentProjects, document: content, includeUnpublished } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
+  const SOCIALS = content.contact.socials.filter((social) => (includeUnpublished || social.visibility === "published") && Boolean(social.href));
   const reduced = useReducedMotion();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -179,7 +184,7 @@ export function CommandPalette({
 
   const items = useMemo<PaletteItem[]>(() => {
     const base: PaletteItem[] = [
-      { id: "about", label: `About ${PORTFOLIO_CONFIG.identity.name}`, hint: "Window · A", keywords: "about profile bio who creator background", icon: <User size={15} className="text-white/55" />, run: onOpenAbout },
+      { id: "about", label: `About ${content.site.brandName}`, hint: "Window · A", keywords: "about profile bio who creator background", icon: <User size={15} className="text-white/55" />, run: onOpenAbout },
       { id: "work", label: "Selected Work & Projects", hint: "Window · W", keywords: "work projects index portfolio gallery apps", icon: <LayoutGrid size={15} className="text-white/55" />, run: onOpenWork },
       { id: "terminal", label: "Terminal Shell CLI", hint: "App · T", keywords: "terminal cli shell command prompt console bash", icon: <Terminal size={15} className="text-emerald-400" />, run: onOpenTerminal },
       { id: "notes", label: "Journal & Engineering Essays", hint: "Window", keywords: "notes journal blog essays thoughts design craft writing", icon: <BookOpen size={15} className="text-white/55" />, run: onOpenNotes },
@@ -205,6 +210,18 @@ export function CommandPalette({
       { id: "settings", label: "System Preferences & Wallpaper", hint: "Settings", keywords: "settings preferences audio sound theme wallpaper config", icon: <Settings size={15} className="text-white/55" />, run: onOpenSettings },
       { id: "shortcuts", label: "Keyboard Shortcuts Cheat Sheet", hint: "Hotkeys · ?", keywords: "shortcuts keys hotkeys help commands", icon: <Keyboard size={15} className="text-white/55" />, run: onOpenShortcuts },
 
+      ...[...content.pages]
+        .filter((page) => includeUnpublished || (page.visibility === "published" && page.navigation))
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((page): PaletteItem => ({
+          id: `page-${page.slug}`,
+          label: page.title,
+          hint: `Page · #/page/${page.slug}`,
+          keywords: `${page.title} ${page.description} content section page`,
+          icon: <Layers3 size={15} className="text-white/55" />,
+          run: () => onOpenPage(page.slug),
+        })),
+
       ...PROJECTS.map(
         (p): PaletteItem => ({
           id: `p-${p.id}`,
@@ -216,7 +233,7 @@ export function CommandPalette({
         }),
       ),
 
-      ...(onQuickLook
+      ...(onQuickLook && PROJECTS[0]
         ? [
             {
               id: "quick-look",
@@ -250,10 +267,10 @@ export function CommandPalette({
         (social): PaletteItem => ({
           id: `social-${social.id}`,
           label: social.label,
-          hint: social.handle,
-          keywords: `${social.label} ${social.handle} social link profile follow`,
+          hint: social.handle ?? "",
+          keywords: `${social.label} ${social.handle ?? ""} social link profile follow`,
           icon: <LinkIcon size={15} className="text-white/55" />,
-          run: () => window.open(social.href, "_blank", "noopener,noreferrer"),
+          run: () => window.open(social.href ?? "", "_blank", "noopener,noreferrer"),
         }),
       ),
 
@@ -294,7 +311,16 @@ export function CommandPalette({
     }
 
     const rank = rankRef.current;
-    return [...base].sort((a, b) => (rank[b.id] ?? 0) - (rank[a.id] ?? 0));
+    const alwaysAvailable = new Set(["shortcuts", "sounds", "quick-look", "motion", "weather", "screensaver", "reset", "settings"]);
+    const visible = base.filter((item) =>
+      alwaysAvailable.has(item.id) ||
+      item.id.startsWith("p-") ||
+      item.id.startsWith("social-") ||
+      item.id.startsWith("folder-") ||
+      item.id.startsWith("page-") ||
+      content.desktop.visibleApps.includes(item.id),
+    );
+    return visible.sort((a, b) => (rank[b.id] ?? 0) - (rank[a.id] ?? 0));
   }, [
     soundsOn,
     hasCustomLayout,
@@ -314,6 +340,7 @@ export function CommandPalette({
     onOpenShortcuts,
     onOpenServices,
     onOpenProject,
+    onOpenPage,
     onQuickLook,
     onToggleSounds,
     onResetIcons,
@@ -321,6 +348,12 @@ export function CommandPalette({
     onToggleMotion,
     onCycleWeather,
     onStartScreensaver,
+    PROJECTS,
+    SOCIALS,
+    content.pages,
+    content.desktop.visibleApps,
+    includeUnpublished,
+    content.site.brandName,
   ]);
 
   /** Fuzzy ranked results; label matches score above keyword-only matches. */
@@ -388,6 +421,24 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            onClose();
+          } else if (event.key === "Tab") {
+            const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, button:not([disabled])"));
+            if (!controls.length) return;
+            const first = controls[0];
+            const last = controls[controls.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+        }}
         initial={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: reduced ? 1 : 0.97, y: reduced ? 0 : 6, transition: { duration: 0.14 } }}
@@ -445,7 +496,7 @@ export function CommandPalette({
           <span className="flex items-center gap-1.5">
             <CornerDownLeft size={11} /> open
           </span>
-          <span className="ml-auto">{PORTFOLIO_CONFIG.identity.mark} OS · learns your flow</span>
+          <span className="ml-auto">{content.site.brandName} OS · learns your flow</span>
         </div>
       </motion.div>
     </div>

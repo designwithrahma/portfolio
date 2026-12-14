@@ -9,7 +9,8 @@ import {
   type PanInfo,
 } from "framer-motion";
 import { LayoutList } from "lucide-react";
-import { PROJECTS, type Breakpoint, type Project } from "@/data/projects";
+import { type Breakpoint, type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { FloatingProject, type IconOffset } from "./FloatingProject";
 
@@ -52,9 +53,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 /** Services participates in every desktop interaction the projects have. */
 const SERVICES_ICON_ID = "services";
-const desktopItemIds = (): string[] => [
-  ...PROJECTS.map((project) => project.id),
-  SERVICES_ICON_ID,
+const desktopItemIds = (projects: Project[], includeServices = true): string[] => [
+  ...projects.map((project) => project.id),
+  ...(includeServices ? [SERVICES_ICON_ID] : []),
 ];
 
 /**
@@ -265,6 +266,9 @@ export function FloatingProjectLayer({
   onOpenServices,
   onServicesContextMenu,
 }: Props) {
+  const { projects: cmsProjects, document: content } = usePortfolioContent();
+  const projects = cmsProjects as Project[];
+  const showServices = content.desktop.visibleApps.includes("services");
   const bp = useBreakpoint();
   const layerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLElement>(null);
@@ -293,7 +297,7 @@ export function FloatingProjectLayer({
   const captureBases = useCallback(() => {
     const layer = layerRef.current;
     if (!layer) return null;
-    const ids = desktopItemIds();
+    const ids = desktopItemIds(projects, showServices);
     const map = new Map<string, BaseIcon>();
     ids.forEach((id) => {
       const element = layer.querySelector<HTMLElement>(`[data-icon-id="${id}"]`);
@@ -307,7 +311,7 @@ export function FloatingProjectLayer({
       });
     });
     return map.size === ids.length ? map : null;
-  }, [bp, offsets]);
+  }, [bp, offsets, projects, showServices]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -337,7 +341,7 @@ export function FloatingProjectLayer({
       const top = Math.min(start.y, event.clientY);
       const bottom = Math.max(start.y, event.clientY);
       const selected: string[] = [];
-      desktopItemIds().forEach((id) => {
+      desktopItemIds(projects, showServices).forEach((id) => {
         const element = layerRef.current?.querySelector<HTMLElement>(`[data-icon-id="${id}"]`);
         if (!element) return;
         const rect = element.getBoundingClientRect();
@@ -362,7 +366,7 @@ export function FloatingProjectLayer({
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
     };
-  }, [onSelectMultiple, parallax]);
+  }, [onSelectMultiple, parallax, projects, showServices]);
 
   const handleDragBegin = useCallback((id: string) => {
     setDragId(id);
@@ -397,7 +401,7 @@ export function FloatingProjectLayer({
       if (distance >= radius) return;
       if (distance < 0.01) {
           const angle =
-            ((desktopItemIds().indexOf(itemId) + 1) * Math.PI * 2) / desktopItemIds().length;
+            ((desktopItemIds(projects, showServices).indexOf(itemId) + 1) * Math.PI * 2) / desktopItemIds(projects, showServices).length;
         dx = Math.cos(angle);
         dy = Math.sin(angle);
         distance = 1;
@@ -442,7 +446,7 @@ export function FloatingProjectLayer({
     });
     nudgeRef.current = next;
     setNudges(next);
-  }, [cell]);
+  }, [cell, projects, showServices]);
 
   const handleDrop = useCallback((id: string, info: PanInfo) => {
     const base = baseRef.current;
@@ -465,7 +469,7 @@ export function FloatingProjectLayer({
     });
     const slots = new Map<string, Point>();
     const owners = new Map<string, string>();
-    const ids = desktopItemIds();
+    const ids = desktopItemIds(projects, showServices);
     ids.forEach((id) => {
       const item = base.get(id);
       if (!item) return;
@@ -492,7 +496,7 @@ export function FloatingProjectLayer({
       setDragId(null);
       clearNudges();
     });
-  }, [bp, cell, clearNudges, onDragEndStore]);
+  }, [bp, cell, clearNudges, onDragEndStore, projects, showServices]);
 
   /* Mobile home screen: a purpose-built grid, never scaled desktop
      coordinates. No dragging, no marquee, thumb-sized targets. */
@@ -503,7 +507,7 @@ export function FloatingProjectLayer({
         aria-label="Projects"
       >
         <div className="grid grid-cols-3 gap-x-2 gap-y-4 pb-4 pt-1 min-[420px]:grid-cols-4">
-          {PROJECTS.map((project, order) => (
+          {projects.map((project, order) => (
             <div key={project.id} className="flex justify-center">
               <FloatingProject
                 project={project}
@@ -561,7 +565,7 @@ export function FloatingProjectLayer({
           gridAutoColumns: `${cell.w}px`,
         }}
       >
-        {PROJECTS.map((project, order) => (
+        {projects.map((project, order) => (
           <FloatingProject
             key={project.id}
             project={project}

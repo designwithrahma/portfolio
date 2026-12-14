@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, Clock, ExternalLink, LayoutGrid, Lock, Moon, Power, RotateCcw, Settings, Sparkles, Terminal, Trash2 } from "lucide-react";
-import { PORTFOLIO_CONFIG } from "@/config/portfolio";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import type { RecentItem } from "@/utils/storage";
 
 interface Props {
@@ -29,6 +29,9 @@ export function SystemMenu({
   onOpenRecent,
   onClearRecent,
 }: Props) {
+  const { document: content, includeUnpublished } = usePortfolioContent();
+  const brandName = content.site.brandName || "Portfolio";
+  const publicSocial = content.contact.socials.find((social) => (includeUnpublished || social.visibility === "published") && Boolean(social.href));
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -68,8 +71,8 @@ export function SystemMenu({
           className="fixed left-5 top-16 z-[95] w-[230px] rounded-[14px] border border-white/15 bg-[#101013]/95 p-1.5 text-white shadow-2xl backdrop-blur-2xl md:left-8"
         >
           <div className="border-b border-white/10 px-2.5 py-2">
-            <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-emerald-400">{PORTFOLIO_CONFIG.identity.mark} OS</p>
-            <p className="truncate text-xs font-semibold">{PORTFOLIO_CONFIG.identity.name} - 2026</p>
+            <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-emerald-400">{brandName} OS</p>
+            <p className="truncate text-xs font-semibold">{brandName} - {new Date().getFullYear()}</p>
           </div>
           <div className="py-1">
             <button type="button" onClick={() => open("about")} className={item}><Sparkles size={14} className="text-emerald-400" />About This Workspace</button>
@@ -124,7 +127,7 @@ export function SystemMenu({
           </div>
           <div className="flex items-center justify-between border-t border-white/10 px-2.5 py-1.5 font-mono text-[9.5px] text-white/35">
             <span>v2.6.4</span>
-            <a href={PORTFOLIO_CONFIG.links.socialHub} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-white">Designwithrahma <ExternalLink size={9} /></a>
+            {publicSocial && <a href={publicSocial.href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 hover:text-white">{publicSocial.label} <ExternalLink size={9} /></a>}
           </div>
         </motion.div>
       )}

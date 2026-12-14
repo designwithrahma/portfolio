@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Eye, X } from "lucide-react";
-import { PROJECTS, getProject } from "@/data/projects";
+import { type Project } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   projectId: string | null;
@@ -15,15 +16,17 @@ interface Props {
  * Browse effortlessly with ← / → arrows, press Enter to open full case study.
  */
 export function QuickLookModal({ projectId, onClose, onOpenProject, onNavigate }: Props) {
+  const { projects: contentProjects } = usePortfolioContent();
+  const PROJECTS = contentProjects as Project[];
   const reduced = useReducedMotion();
-  const project = projectId ? getProject(projectId) : null;
+  const project = projectId ? PROJECTS.find((entry) => entry.id === projectId || entry.slug === projectId) : null;
 
-  const currentIndex = PROJECTS.findIndex((p) => p.id === projectId);
-  const prevProject = currentIndex > 0 ? PROJECTS[currentIndex - 1] : PROJECTS[PROJECTS.length - 1];
-  const nextProject = currentIndex < PROJECTS.length - 1 ? PROJECTS[currentIndex + 1] : PROJECTS[0];
+  const currentIndex = PROJECTS.findIndex((p) => p.id === projectId || p.slug === projectId);
+  const prevProject = PROJECTS.length ? PROJECTS[(currentIndex - 1 + PROJECTS.length) % PROJECTS.length] : null;
+  const nextProject = PROJECTS.length ? PROJECTS[(currentIndex + 1) % PROJECTS.length] : null;
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !project || !nextProject || !prevProject) return;
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.code === "Space") {
@@ -45,7 +48,7 @@ export function QuickLookModal({ projectId, onClose, onOpenProject, onNavigate }
 
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [projectId, nextProject.id, prevProject.id, onClose, onOpenProject, onNavigate]);
+  }, [projectId, nextProject?.id, prevProject?.id, onClose, onOpenProject, onNavigate, project, PROJECTS]);
 
   return (
     <AnimatePresence>
@@ -101,7 +104,8 @@ export function QuickLookModal({ projectId, onClose, onOpenProject, onNavigate }
               <img
                 key={project.cover}
                 src={project.cover}
-                alt={project.title}
+                alt={project.coverAlt || project.title}
+                style={{ objectPosition: `${(project.coverFocalX ?? 0.5) * 100}% ${(project.coverFocalY ?? 0.5) * 100}%` }}
                 className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#121215] via-transparent to-black/30" />
@@ -161,7 +165,7 @@ export function QuickLookModal({ projectId, onClose, onOpenProject, onNavigate }
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => onNavigate(prevProject.id)}
+                  onClick={() => onNavigate(prevProject?.id ?? project.id)}
                   aria-label="Previous project (Arrow Left)"
                   className="flex h-7 items-center gap-1 rounded-[6px] border border-white/10 bg-white/5 px-2 font-mono text-[9.5px] uppercase tracking-wider text-white/70 hover:bg-white/10 hover:text-white"
                 >
@@ -170,7 +174,7 @@ export function QuickLookModal({ projectId, onClose, onOpenProject, onNavigate }
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate(nextProject.id)}
+                  onClick={() => onNavigate(nextProject?.id ?? project.id)}
                   aria-label="Next project (Arrow Right)"
                   className="flex h-7 items-center gap-1 rounded-[6px] border border-white/10 bg-white/5 px-2 font-mono text-[9.5px] uppercase tracking-wider text-white/70 hover:bg-white/10 hover:text-white"
                 >

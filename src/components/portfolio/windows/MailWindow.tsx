@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Mail, CheckCircle2, Star, User, Calendar, ShieldCheck } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { PORTFOLIO_CONFIG, type TestimonialItem } from "@/config/portfolio";
 
 export function MailWindow() {
+  const { document: content } = usePortfolioContent();
   const [selectedMail, setSelectedMail] = useState<TestimonialItem | undefined>(PORTFOLIO_CONFIG.testimonials[0]);
 
   if (!selectedMail) {
@@ -105,7 +107,7 @@ export function MailWindow() {
         <div className="p-3.5 rounded-xl bg-ink/[0.02] border border-ink/8 text-xs text-ink/60 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <User size={13} className="text-ink/40" />
-            <span>Direct feedback from client projects delivered by {PORTFOLIO_CONFIG.identity.name}.</span>
+            <span>Direct feedback from client projects delivered by {content.site.brandName}.</span>
           </div>
         </div>
       </div>

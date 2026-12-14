@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CloudFog, CloudRain, Disc, Pause, Play, RotateCcw, SlidersHorizontal, Sun, Timer, Volume2, VolumeX } from "lucide-react";
-import { IDENTITY } from "@/data/socials";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { hasBooted } from "./BootIntro";
 import type { WeatherMode } from "./widgets/WeatherAtmosphere";
 
@@ -39,6 +39,8 @@ export function IdentityMark({
   isControlCenterOpen = false,
   onToggleControlCenter,
 }: Props) {
+  const { document: content } = usePortfolioContent();
+  const brandName = content.site.brandName || "Portfolio";
   const reduced = useReducedMotion();
   const delay = (value: number) => (reduced ? 0 : hasBooted() ? 0.12 : value);
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
@@ -61,14 +63,18 @@ export function IdentityMark({
         transition={{ duration: 0.6, delay: delay(0.95), ease: [0.22, 1, 0.36, 1] }}
         className="pointer-events-none fixed left-5 top-5 z-20 select-none md:left-8 md:top-7"
       >
-        <button type="button" onClick={onToggleSystemMenu} aria-expanded={isSystemMenuOpen} className="group pointer-events-auto flex cursor-pointer items-center gap-1.5 text-left">
-          <span className="text-[13px] font-semibold tracking-[0.22em] text-white transition-colors group-hover:text-emerald-300 [text-shadow:0_1px_10px_rgba(0,0,0,0.4)]">{IDENTITY.mark}</span>
+        <button type="button" onClick={onToggleSystemMenu} aria-label={`Open ${brandName} system menu`} aria-expanded={isSystemMenuOpen} className="group pointer-events-auto flex cursor-pointer items-center gap-1.5 text-left">
+          {content.site.logo ? (
+            <img src={content.site.logo} alt="" className="h-5 max-w-24 object-contain object-left" />
+          ) : (
+            <span className="max-w-44 truncate text-[13px] font-semibold tracking-[0.22em] text-white transition-colors group-hover:text-emerald-300 [text-shadow:0_1px_10px_rgba(0,0,0,0.4)]">{brandName}</span>
+          )}
           <span className={`text-[10px] text-white/50 transition-transform ${isSystemMenuOpen ? "rotate-180" : ""}`}>▾</span>
         </button>
-        <p className="mt-1 text-[11px] text-white/70 [text-shadow:0_1px_8px_rgba(0,0,0,0.4)]">{IDENTITY.role}</p>
+        <p className="mt-1 text-[11px] text-white/70 [text-shadow:0_1px_8px_rgba(0,0,0,0.4)]">{content.about.discipline}</p>
         <p className="mt-2.5 hidden items-center gap-1.5 sm:flex">
           <span className="relative flex h-1.5 w-1.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-60" /><span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" /></span>
-          <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-white/60">{IDENTITY.status}</span>
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-white/60">{content.contact.availability}</span>
         </p>
       </motion.header>
 
@@ -131,7 +137,7 @@ export function IdentityMark({
 
           <LiveClock />
         </div>
-        <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.18em] text-white/55 sm:block">{IDENTITY.location}</span>
+        <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.18em] text-white/55 sm:block">{content.about.location}</span>
       </motion.div>
     </>
   );

@@ -14,6 +14,9 @@ export interface Metric {
 export interface GalleryItem {
   src: string;
   caption?: string;
+  alt?: string;
+  focalX?: number;
+  focalY?: number;
 }
 
 export interface ProjectConfig {
@@ -35,6 +38,14 @@ export interface ProjectConfig {
   mobileScreens?: GalleryItem[];
   icon: string;
   cover: string;
+  coverAlt?: string;
+  coverFocalX?: number;
+  coverFocalY?: number;
+  developmentStatus?: string;
+  releaseStatus?: string;
+  slug?: string;
+  featured?: boolean;
+  displayOrder?: number;
   metrics?: Metric[];
   gallery?: GalleryItem[];
   live?: string;

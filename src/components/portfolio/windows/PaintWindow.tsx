@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { Eraser, Trash2, Check, Sparkles, Paintbrush } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 const COLORS = [
   "#000000",
@@ -15,6 +16,7 @@ const COLORS = [
 const STORAGE_KEY = "rahma-guestbook-doodles";
 
 export function PaintWindow() {
+  const { document: content } = usePortfolioContent();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [color, setColor] = useState("#000000");
   const [brushSize, setBrushSize] = useState(3);
@@ -205,7 +207,7 @@ export function PaintWindow() {
 
       {/* Footer info */}
       <div className="flex items-center justify-between text-[11px] font-mono text-ink/50 pt-2 px-1">
-        <span>Draw a signature, doodle or note on Designwithrahma's digital canvas.</span>
+        <span>Draw a signature, doodle or note on {content.site.brandName}'s digital canvas.</span>
         <span>{savedCount} guestbook signatures saved</span>
       </div>
     </div>

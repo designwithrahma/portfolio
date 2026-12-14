@@ -1,6 +1,8 @@
 .vercel
 bg.gif
-
+.env
+.env.*
+!.env.example
 node_modules/
 dist/
 /index.zip

@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Activity, Cpu, Zap, CheckCircle2, Shield } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 export function DiagnosticsWindow() {
+  const { document: content } = usePortfolioContent();
   const [fps, setFps] = useState(60);
   const [nodeCount, setNodeCount] = useState(0);
 
@@ -39,7 +41,7 @@ export function DiagnosticsWindow() {
             <span>System Telemetry &amp; Diagnostics</span>
           </div>
           <h2 className="text-xl font-bold text-white tracking-tight mt-1">
-            Designwithrahma Operating Engine v2.6
+            {content.site.brandName || "Portfolio"} Operating Engine v2.6
           </h2>
         </div>
         <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
@@ -69,7 +71,7 @@ export function DiagnosticsWindow() {
 
         <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-1">
           <p className="text-[10px] text-white/40 uppercase">WebGL Acceleration</p>
-          <p className="text-2xl font-bold text-emerald-400">{isWebGL ? "ENABLED" : "N/A"}</p>
+          <p className="text-lg sm:text-2xl font-bold text-emerald-400">{isWebGL ? "ENABLED" : "N/A"}</p>
           <p className="text-[9px] text-white/30">GPU Pipeline</p>
         </div>
       </div>
@@ -102,7 +104,7 @@ export function DiagnosticsWindow() {
             <CheckCircle2 size={11} /> 100% Client-Side Evaluation
           </span>
           <span className="px-2 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
-            <CheckCircle2 size={11} /> A11y Tab-Trap &amp; Focus Enforced
+            <CheckCircle2 size={11} /> Keyboard navigation available
           </span>
           <span className="px-2 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
             <CheckCircle2 size={11} /> Zero Audio Autoplay Violations

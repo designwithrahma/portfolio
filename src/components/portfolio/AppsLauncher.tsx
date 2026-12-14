@@ -20,12 +20,15 @@ import {
   FlaskConical,
 } from "lucide-react";
 import type { WindowType } from "./types";
+import { Layers3 } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface AppsLauncherProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenWindow: (type: WindowType) => void;
   onOpenFolder: (id: string) => void;
+  onOpenPage: (slug: string) => void;
 }
 
 interface AppEntry {
@@ -40,7 +43,8 @@ interface AppSection {
   items: AppEntry[];
 }
 
-export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: AppsLauncherProps) {
+export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder, onOpenPage }: AppsLauncherProps) {
+  const { document: content, includeUnpublished } = usePortfolioContent();
   const ref = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -51,7 +55,7 @@ export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: Ap
     const onPointer = (event: PointerEvent) => {
       const target = event.target as HTMLElement;
       // Prevent closing if interacting with scrollbar or internal elements
-      if (!ref.current?.contains(target) && !target.closest('.group')) {
+      if (!ref.current?.contains(target) && !target.closest('[data-dock-apps]')) {
         onClose();
       }
     };
@@ -77,7 +81,7 @@ export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: Ap
     {
       title: "Main",
       items: [
-        { id: "about", label: "About Designwithrahma", icon: <User size={16} />, action: () => onOpenWindow("about") },
+        { id: "about", label: `About ${content.site.brandName || "Portfolio"}`, icon: <User size={16} />, action: () => onOpenWindow("about") },
         { id: "work", label: "Projects & Work", icon: <LayoutGrid size={16} />, action: () => onOpenWindow("work") },
         { id: "services", label: "Services", icon: <LayoutList size={16} />, action: () => onOpenWindow("services") },
         { id: "contact", label: "Contact", icon: <Mail size={16} />, action: () => onOpenWindow("contact") },
@@ -118,13 +122,24 @@ export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: Ap
     },
   ];
 
-  const filteredSections = sections.map(section => ({
+  const pageItems: AppEntry[] = [...content.pages]
+    .filter((page) => includeUnpublished || (page.visibility === "published" && page.navigation))
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((page) => ({ id: `page-${page.slug}`, label: page.title, icon: <Layers3 size={16} />, action: () => onOpenPage(page.slug) }));
+  const allSections = [
+    ...sections.slice(0, 3),
+    ...(pageItems.length ? [{ title: "Pages", items: pageItems }] : []),
+    ...sections.slice(3),
+  ];
+  const filteredSections = allSections.map((section) => ({
     ...section,
-    items: section.items.filter(item => 
-      item.label.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      item.id.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  })).filter(section => section.items.length > 0);
+    items: section.items.filter((item) => {
+      const isFolder = item.id.startsWith("folder-");
+      const isPage = item.id.startsWith("page-");
+      const isVisible = isFolder || isPage || item.id === "settings" || content.desktop.visibleApps.includes(item.id);
+      return isVisible && (item.label.toLowerCase().includes(searchQuery.toLowerCase()) || item.id.toLowerCase().includes(searchQuery.toLowerCase()));
+    }),
+  })).filter((section) => section.items.length > 0);
 
   const handleAction = (action: () => void) => {
     action();
@@ -142,7 +157,7 @@ export function AppsLauncher({ isOpen, onClose, onOpenWindow, onOpenFolder }: Ap
           animate={{ opacity: 1, scale: 1, y: 0, x: "-50%" }}
           exit={{ opacity: 0, scale: 0.95, y: 10, x: "-50%" }}
           transition={{ type: "spring", stiffness: 500, damping: 32 }}
-          className="fixed bottom-[90px] left-1/2 z-[85] flex max-h-[calc(100dvh-120px)] w-[340px] flex-col overflow-hidden rounded-[16px] border border-white/15 bg-[#101013]/95 shadow-2xl backdrop-blur-2xl"
+          className="fixed bottom-[90px] left-1/2 z-[96] flex max-h-[calc(100dvh-120px)] w-[340px] flex-col overflow-hidden rounded-[16px] border border-white/15 bg-[#101013]/95 shadow-2xl backdrop-blur-2xl"
         >
           {/* Header & Search */}
           <div className="shrink-0 border-b border-white/10 p-3 pb-2 pt-3">

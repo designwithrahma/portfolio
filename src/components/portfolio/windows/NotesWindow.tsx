@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { BookOpen, Clock, Tag, ArrowLeft, Share2, Check } from "lucide-react";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 import { PORTFOLIO_CONFIG, type NoteItem } from "@/config/portfolio";
 
 export function NotesWindow() {
+  const { document: content } = usePortfolioContent();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedNote, setSelectedNote] = useState<NoteItem | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
@@ -66,7 +68,7 @@ export function NotesWindow() {
 
           <footer className="pt-6 border-t border-ink/10 flex items-center justify-between">
             <span className="text-xs font-mono text-ink/40">
-              Written by {PORTFOLIO_CONFIG.identity.name}
+              Written by {content.about.displayName || content.site.brandName}
             </span>
             <button
               onClick={() => handleShare(selectedNote)}

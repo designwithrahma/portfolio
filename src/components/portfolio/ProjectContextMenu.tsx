@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Code2, ExternalLink, Eye, Info, Link2, SquareArrowOutUpRight } from "lucide-react";
-import { getProject } from "@/data/projects";
+import { usePortfolioContent } from "@/cms/PortfolioProvider";
 
 interface Props {
   projectId: string;
@@ -18,9 +18,10 @@ const ITEM =
 
 /** Right-click menu for a project icon. Broken actions are never rendered. */
 export function ProjectContextMenu({ projectId, x, y, onClose, onOpen, onQuickLook, onCopyLink }: Props) {
+  const { projects } = usePortfolioContent();
   const reduced = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const project = getProject(projectId);
+  const project = projects.find((entry) => entry.id === projectId || entry.slug === projectId);
 
   useEffect(() => {
     const onPointer = (event: PointerEvent) => {
